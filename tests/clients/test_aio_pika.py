@@ -52,17 +52,18 @@ class TestAioPika:
             args = ()
             kwargs = {}
 
-            if params_combination == "both_kwargs":
-                kwargs = {"message": message, "routing_key": queue_name}
-            elif params_combination == "arg_kwarg":
-                args = (message,)
-                kwargs = {"routing_key": queue_name}
-            elif params_combination == "arg_kwarg_empty_key":
-                args = (message,)
-                kwargs = {"routing_key": ""}
-            else:
-                # params_combination == "both_args"
-                args = (message, queue_name)
+            match params_combination:
+                case "both_kwargs":
+                    kwargs = {"message": message, "routing_key": queue_name}
+                case "arg_kwarg":
+                    args = (message,)
+                    kwargs = {"routing_key": queue_name}
+                case "arg_kwarg_empty_key":
+                    args = (message,)
+                    kwargs = {"routing_key": ""}
+                case _:
+                    # params_combination == "both_args"
+                    args = (message, queue_name)
 
             # Sending the message
             await exchange.publish(*args, **kwargs)

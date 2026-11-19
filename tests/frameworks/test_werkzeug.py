@@ -28,19 +28,20 @@ def simple_wsgi_app(environ: dict[str, Any], start_response: Callable) -> list:
     request = Request(environ)
     path = request.path
 
-    if path == "/":
-        response = Response("Hello World")
-    elif path == "/error":
-        response = Response("Internal Server Error", status=500)
-    elif path == "/exception":
-        raise RuntimeError("Test exception")
-    elif path.startswith("/hello/"):
-        name = path.split("/")[-1]
-        response = Response(f"Hello, {name}!")
-    elif path == "/query":
-        response = Response(f"Query: {request.query_string.decode()}")
-    else:
-        response = Response("Not Found", status=404)
+    match path:
+        case "/":
+            response = Response("Hello World")
+        case "/error":
+            response = Response("Internal Server Error", status=500)
+        case "/exception":
+            raise RuntimeError("Test exception")
+        case _ if path.startswith("/hello/"):
+            name = path.split("/")[-1]
+            response = Response(f"Hello, {name}!")
+        case "/query":
+            response = Response(f"Query: {request.query_string.decode()}")
+        case _:
+            response = Response("Not Found", status=404)
 
     return response(environ, start_response)
 

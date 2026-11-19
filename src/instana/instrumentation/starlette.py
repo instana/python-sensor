@@ -25,10 +25,11 @@ try:
         kwargs: Dict[str, Any],
     ) -> None:
         middleware = kwargs.get("middleware")
-        if middleware is None:
-            kwargs["middleware"] = [Middleware(InstanaASGIMiddleware)]
-        elif isinstance(middleware, list):
-            middleware.append(Middleware(InstanaASGIMiddleware))
+        match middleware:
+            case None:
+                kwargs["middleware"] = [Middleware(InstanaASGIMiddleware)]
+            case list():
+                middleware.append(Middleware(InstanaASGIMiddleware))
 
         return wrapped(*args, **kwargs)
 

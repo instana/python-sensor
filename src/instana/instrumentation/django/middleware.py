@@ -202,12 +202,19 @@ try:
                 if DJ_INSTANA_MIDDLEWARE in settings.MIDDLEWARE:
                     return wrapped(*args, **kwargs)
 
-                if isinstance(settings.MIDDLEWARE, tuple):
-                    settings.MIDDLEWARE = (DJ_INSTANA_MIDDLEWARE,) + settings.MIDDLEWARE
-                elif isinstance(settings.MIDDLEWARE, list):
-                    settings.MIDDLEWARE = [DJ_INSTANA_MIDDLEWARE] + settings.MIDDLEWARE
-                else:
-                    logger.warning("Instana: Couldn't add InstanaMiddleware to Django")
+                match settings.MIDDLEWARE:
+                    case tuple():
+                        settings.MIDDLEWARE = (
+                            DJ_INSTANA_MIDDLEWARE,
+                        ) + settings.MIDDLEWARE
+                    case list():
+                        settings.MIDDLEWARE = [
+                            DJ_INSTANA_MIDDLEWARE
+                        ] + settings.MIDDLEWARE
+                    case _:
+                        logger.warning(
+                            "Instana: Couldn't add InstanaMiddleware to Django"
+                        )
 
             elif (
                 hasattr(settings, "MIDDLEWARE_CLASSES")
@@ -216,16 +223,19 @@ try:
                 if DJ_INSTANA_MIDDLEWARE in settings.MIDDLEWARE_CLASSES:
                     return wrapped(*args, **kwargs)
 
-                if isinstance(settings.MIDDLEWARE_CLASSES, tuple):
-                    settings.MIDDLEWARE_CLASSES = (
-                        DJ_INSTANA_MIDDLEWARE,
-                    ) + settings.MIDDLEWARE_CLASSES
-                elif isinstance(settings.MIDDLEWARE_CLASSES, list):
-                    settings.MIDDLEWARE_CLASSES = [
-                        DJ_INSTANA_MIDDLEWARE
-                    ] + settings.MIDDLEWARE_CLASSES
-                else:
-                    logger.warning("Instana: Couldn't add InstanaMiddleware to Django")
+                match settings.MIDDLEWARE_CLASSES:
+                    case tuple():
+                        settings.MIDDLEWARE_CLASSES = (
+                            DJ_INSTANA_MIDDLEWARE,
+                        ) + settings.MIDDLEWARE_CLASSES
+                    case list():
+                        settings.MIDDLEWARE_CLASSES = [
+                            DJ_INSTANA_MIDDLEWARE
+                        ] + settings.MIDDLEWARE_CLASSES
+                    case _:
+                        logger.warning(
+                            "Instana: Couldn't add InstanaMiddleware to Django"
+                        )
 
             else:  # pragma: no cover
                 logger.warning("Instana: Couldn't find middleware settings")

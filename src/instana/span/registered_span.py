@@ -68,32 +68,25 @@ class RegisteredSpan(BaseSpan):
             )
 
     def _populate_entry_span_data(self, span: "InstanaSpan") -> None:
-        if span.name in HTTP_SPANS:
-            self._collect_http_attributes(span)
-
-        elif span.name == "aioamqp-consumer":
-            self._collect_aioamqp_attributes(span)
-
-        elif span.name == "aws.lambda.entry":
-            self._collect_lambda_attributes(span)
-
-        elif span.name == "celery-worker":
-            self._collect_celery_attributes(span)
-
-        elif span.name == "gcps-consumer":
-            self._collect_gcps_consumer_attributes(span)
-
-        elif span.name == "rabbitmq":
-            self._collect_rabbitmq_attributes(span)
-
-        elif span.name == "rpc-server":
-            self._collect_rpc_attributes(span)
-
-        elif span.name.startswith("kafka"):
-            self._collect_kafka_attributes(span)
-
-        else:
-            logger.debug(f"SpanRecorder: Unknown entry span: {span.name}")
+        match span.name:
+            case name if name in HTTP_SPANS:
+                self._collect_http_attributes(span)
+            case "aioamqp-consumer":
+                self._collect_aioamqp_attributes(span)
+            case "aws.lambda.entry":
+                self._collect_lambda_attributes(span)
+            case "celery-worker":
+                self._collect_celery_attributes(span)
+            case "gcps-consumer":
+                self._collect_gcps_consumer_attributes(span)
+            case "rabbitmq":
+                self._collect_rabbitmq_attributes(span)
+            case "rpc-server":
+                self._collect_rpc_attributes(span)
+            case name if name.startswith("kafka"):
+                self._collect_kafka_attributes(span)
+            case _:
+                logger.debug(f"SpanRecorder: Unknown entry span: {span.name}")
 
     def _populate_local_span_data(self, span: "InstanaSpan") -> None:
         if span.name == "render":
@@ -105,71 +98,51 @@ class RegisteredSpan(BaseSpan):
             logger.debug(f"SpanRecorder: Unknown local span: {span.name}")
 
     def _populate_exit_span_data(self, span: "InstanaSpan") -> None:
-        if span.name in HTTP_SPANS:
-            self._collect_http_attributes(span)
-
-        elif span.name == "aioamqp-publisher":
-            self._collect_aioamqp_attributes(span)
-
-        elif span.name == "boto3":
-            self._collect_boto3_attributes(span)
-
-        elif span.name == "cassandra":
-            self._collect_cassandra_attributes(span)
-
-        elif span.name == "celery-client":
-            self._collect_celery_attributes(span)
-
-        elif span.name == "couchbase":
-            self._collect_couchbase_attributes(span)
-
-        elif span.name == "dynamodb":
-            self._collect_dynamodb_attributes(span)
-
-        elif span.name == "elasticsearch":
-            self._collect_elasticsearch_attributes(span)
-
-        elif span.name == "rabbitmq":
-            self._collect_rabbitmq_attributes(span)
-
-        elif span.name == "redis":
-            self._collect_redis_attributes(span)
-
-        elif span.name == "rpc-client":
-            self._collect_rpc_attributes(span)
-
-        elif span.name == "s3":
-            self._collect_s3_attributes(span)
-
-        elif span.name == "sqlalchemy":
-            self._collect_sqlalchemy_attributes(span)
-
-        elif span.name == "mysql":
-            self._collect_mysql_attributes(span)
-
-        elif span.name == "mssql":
-            self._collect_mssql_attributes(span)
-
-        elif span.name == "postgres":
-            self._collect_postgres_attributes(span)
-
-        elif span.name == "mongo":
-            self._collect_mongo_attributes(span)
-
-        elif span.name == "gcs":
-            self._collect_gcs_attributes(span)
-
-        elif span.name == "gcps-producer":
-            self._collect_gcps_producer_attributes(span)
-
-        elif span.name == "log":
-            self._collect_log_attributes(span)
-
-        elif span.name.startswith("kafka"):
-            self._collect_kafka_attributes(span)
-
-        else:
-            logger.debug(f"SpanRecorder: Unknown exit span: {span.name}")
+        match span.name:
+            case name if name in HTTP_SPANS:
+                self._collect_http_attributes(span)
+            case "aioamqp-publisher":
+                self._collect_aioamqp_attributes(span)
+            case "boto3":
+                self._collect_boto3_attributes(span)
+            case "cassandra":
+                self._collect_cassandra_attributes(span)
+            case "celery-client":
+                self._collect_celery_attributes(span)
+            case "couchbase":
+                self._collect_couchbase_attributes(span)
+            case "dynamodb":
+                self._collect_dynamodb_attributes(span)
+            case "elasticsearch":
+                self._collect_elasticsearch_attributes(span)
+            case "rabbitmq":
+                self._collect_rabbitmq_attributes(span)
+            case "redis":
+                self._collect_redis_attributes(span)
+            case "rpc-client":
+                self._collect_rpc_attributes(span)
+            case "s3":
+                self._collect_s3_attributes(span)
+            case "sqlalchemy":
+                self._collect_sqlalchemy_attributes(span)
+            case "mysql":
+                self._collect_mysql_attributes(span)
+            case "mssql":
+                self._collect_mssql_attributes(span)
+            case "postgres":
+                self._collect_postgres_attributes(span)
+            case "mongo":
+                self._collect_mongo_attributes(span)
+            case "gcs":
+                self._collect_gcs_attributes(span)
+            case "gcps-producer":
+                self._collect_gcps_producer_attributes(span)
+            case "log":
+                self._collect_log_attributes(span)
+            case name if name.startswith("kafka"):
+                self._collect_kafka_attributes(span)
+            case _:
+                logger.debug(f"SpanRecorder: Unknown exit span: {span.name}")
 
     def _collect_http_attributes(self, span: "InstanaSpan") -> None:
         self.data["http"]["host"] = span.attributes.pop("http.host", None)
@@ -446,39 +419,40 @@ class RegisteredSpan(BaseSpan):
 
         trigger_type = self.data["lambda"]["trigger"]
 
-        if trigger_type in ["aws:api.gateway", "aws:application.load.balancer"]:
-            self._collect_http_attributes(span)
-        elif trigger_type == "aws:cloudwatch.events":
-            self.data["lambda"]["cw"]["events"]["id"] = span.attributes.pop(
-                "data.lambda.cw.events.id", None
-            )
-            self.data["lambda"]["cw"]["events"]["more"] = span.attributes.pop(
-                "lambda.cw.events.more", False
-            )
-            self.data["lambda"]["cw"]["events"]["resources"] = span.attributes.pop(
-                "lambda.cw.events.resources", None
-            )
-        elif trigger_type == "aws:cloudwatch.logs":
-            self.data["lambda"]["cw"]["logs"]["group"] = span.attributes.pop(
-                "lambda.cw.logs.group", None
-            )
-            self.data["lambda"]["cw"]["logs"]["stream"] = span.attributes.pop(
-                "lambda.cw.logs.stream", None
-            )
-            self.data["lambda"]["cw"]["logs"]["more"] = span.attributes.pop(
-                "lambda.cw.logs.more", None
-            )
-            self.data["lambda"]["cw"]["logs"]["events"] = span.attributes.pop(
-                "lambda.cw.logs.events", None
-            )
-        elif trigger_type == "aws:s3":
-            self.data["lambda"]["s3"]["events"] = span.attributes.pop(
-                "lambda.s3.events", None
-            )
-        elif trigger_type == "aws:sqs":
-            self.data["lambda"]["sqs"]["messages"] = span.attributes.pop(
-                "lambda.sqs.messages", None
-            )
+        match trigger_type:
+            case "aws:api.gateway" | "aws:application.load.balancer":
+                self._collect_http_attributes(span)
+            case "aws:cloudwatch.events":
+                self.data["lambda"]["cw"]["events"]["id"] = span.attributes.pop(
+                    "data.lambda.cw.events.id", None
+                )
+                self.data["lambda"]["cw"]["events"]["more"] = span.attributes.pop(
+                    "lambda.cw.events.more", False
+                )
+                self.data["lambda"]["cw"]["events"]["resources"] = span.attributes.pop(
+                    "lambda.cw.events.resources", None
+                )
+            case "aws:cloudwatch.logs":
+                self.data["lambda"]["cw"]["logs"]["group"] = span.attributes.pop(
+                    "lambda.cw.logs.group", None
+                )
+                self.data["lambda"]["cw"]["logs"]["stream"] = span.attributes.pop(
+                    "lambda.cw.logs.stream", None
+                )
+                self.data["lambda"]["cw"]["logs"]["more"] = span.attributes.pop(
+                    "lambda.cw.logs.more", None
+                )
+                self.data["lambda"]["cw"]["logs"]["events"] = span.attributes.pop(
+                    "lambda.cw.logs.events", None
+                )
+            case "aws:s3":
+                self.data["lambda"]["s3"]["events"] = span.attributes.pop(
+                    "lambda.s3.events", None
+                )
+            case "aws:sqs":
+                self.data["lambda"]["sqs"]["messages"] = span.attributes.pop(
+                    "lambda.sqs.messages", None
+                )
 
     def _collect_log_attributes(self, span: "InstanaSpan") -> None:
         # use last special key values

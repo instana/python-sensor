@@ -154,31 +154,32 @@ class InstanaSpan(Span, ReadableSpan):
             else:
                 message = repr(exception)
 
-            if self.name in ["rpc-server", "rpc-client"]:
-                self.set_attribute("rpc.error", message)
-            elif self.name == "mysql":
-                self.set_attribute("mysql.error", message)
-            elif self.name == "postgres":
-                self.set_attribute("pg.error", message)
-            elif self.name in HTTP_SPANS:
-                self.set_attribute("http.error", message)
-            elif self.name in ["celery-client", "celery-worker"]:
-                self.set_attribute("error", message)
-            elif self.name == "sqlalchemy":
-                self.set_attribute("sqlalchemy.err", message)
-            elif self.name == "aws.lambda.entry":
-                self.set_attribute("lambda.error", message)
-            elif self.name.startswith("kafka"):
-                self.set_attribute("kafka.error", message)
-            elif self.name == "mssql":
-                self.set_attribute("mssql.error", message)
-            else:
-                _attributes = {"message": message}
-                if attributes:
-                    _attributes.update(attributes)
-                self.add_event(
-                    name="exception", attributes=_attributes, timestamp=timestamp
-                )
+            match self.name:
+                case "rpc-server" | "rpc-client":
+                    self.set_attribute("rpc.error", message)
+                case "mysql":
+                    self.set_attribute("mysql.error", message)
+                case "postgres":
+                    self.set_attribute("pg.error", message)
+                case name if name in HTTP_SPANS:
+                    self.set_attribute("http.error", message)
+                case "celery-client" | "celery-worker":
+                    self.set_attribute("error", message)
+                case "sqlalchemy":
+                    self.set_attribute("sqlalchemy.err", message)
+                case "aws.lambda.entry":
+                    self.set_attribute("lambda.error", message)
+                case name if name.startswith("kafka"):
+                    self.set_attribute("kafka.error", message)
+                case "mssql":
+                    self.set_attribute("mssql.error", message)
+                case _:
+                    _attributes = {"message": message}
+                    if attributes:
+                        _attributes.update(attributes)
+                    self.add_event(
+                        name="exception", attributes=_attributes, timestamp=timestamp
+                    )
         except Exception:
             logger.debug("span.record_exception", exc_info=True)
             raise

@@ -65,14 +65,15 @@ try:
         kwargs: Dict[str, Any],
     ) -> None:
         middleware = kwargs.get("middleware")
-        if middleware is None:
-            kwargs["middleware"] = [Middleware(InstanaASGIMiddleware)]
-        elif isinstance(middleware, list):
-            middleware.append(Middleware(InstanaASGIMiddleware))
-        elif isinstance(middleware, tuple):
-            kwargs["middleware"] = (*middleware, Middleware(InstanaASGIMiddleware))
-        else:
-            logger.warning("Unsupported FastAPI middleware sequence type.")
+        match middleware:
+            case None:
+                kwargs["middleware"] = [Middleware(InstanaASGIMiddleware)]
+            case list():
+                middleware.append(Middleware(InstanaASGIMiddleware))
+            case tuple():
+                kwargs["middleware"] = (*middleware, Middleware(InstanaASGIMiddleware))
+            case _:
+                logger.warning("Unsupported FastAPI middleware sequence type.")
 
         exception_handlers = kwargs.get("exception_handlers")
         if exception_handlers is None:

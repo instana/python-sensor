@@ -498,13 +498,13 @@ class TestKafkaPython:
 
         producer_span = get_first_span_by_filter(
             spans,
-            lambda span: span.n == "kafka"
-            and span.data["kafka"]["access"] == "send",
+            lambda span: span.n == "kafka" and span.data["kafka"]["access"] == "send",
         )
         consumer_span = get_first_span_by_filter(
             spans,
-            lambda span: span.n == "kafka"
-            and span.data["kafka"]["access"] == "consume",
+            lambda span: (
+                span.n == "kafka" and span.data["kafka"]["access"] == "consume"
+            ),
         )
 
         assert producer_span.s
@@ -877,20 +877,21 @@ class TestKafkaPython:
 
         for topic_partition, partition_messages in messages.items():
             for message in partition_messages:
-                if message.topic == "span-topic_1":
-                    assert message.headers == [("x_instana_l_s", b"0")]
-                elif message.topic == "span-topic_2":
-                    assert message.headers == [
-                        ("x_instana_l_s", b"1"),
-                        (
-                            "x_instana_t",
-                            format_span_id(producer_span_2.t).encode("utf-8"),
-                        ),
-                        (
-                            "x_instana_s",
-                            format_span_id(producer_span_2.s).encode("utf-8"),
-                        ),
-                    ]
+                match message.topic:
+                    case "span-topic_1":
+                        assert message.headers == [("x_instana_l_s", b"0")]
+                    case "span-topic_2":
+                        assert message.headers == [
+                            ("x_instana_l_s", b"1"),
+                            (
+                                "x_instana_t",
+                                format_span_id(producer_span_2.t).encode("utf-8"),
+                            ),
+                            (
+                                "x_instana_s",
+                                format_span_id(producer_span_2.s).encode("utf-8"),
+                            ),
+                        ]
 
     def test_save_consumer_span_into_context(self, span: "InstanaSpan") -> None:
         """Test save_consumer_span_into_context function."""

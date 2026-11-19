@@ -231,30 +231,30 @@ class TestRegisteredSpan:
         assert reg_span.data["lambda"]["arn"] == "test"
         assert expected_result["lambda.trigger"] == reg_span.data["lambda"]["trigger"]
 
-        if expected_result["lambda.trigger"] == "aws:api.gateway":
-            assert expected_result["http.host"] == reg_span.data["http"]["host"]
-            assert expected_result["http.url"] == reg_span.data["http"]["url"]
-
-        elif expected_result["lambda.trigger"] == "aws:cloudwatch.events":
-            assert (
-                expected_result["lambda.cw.events.resources"]
-                == reg_span.data["lambda"]["cw"]["events"]["resources"]
-            )
-        elif expected_result["lambda.trigger"] == "aws:cloudwatch.logs":
-            assert (
-                expected_result["lambda.cw.logs.group"]
-                == reg_span.data["lambda"]["cw"]["logs"]["group"]
-            )
-        elif expected_result["lambda.trigger"] == "aws:s3":
-            assert (
-                expected_result["lambda.s3.events"]
-                == reg_span.data["lambda"]["s3"]["events"]
-            )
-        elif expected_result["lambda.trigger"] == "aws:sqs":
-            assert (
-                expected_result["lambda.sqs.messages"]
-                == reg_span.data["lambda"]["sqs"]["messages"]
-            )
+        match expected_result["lambda.trigger"]:
+            case "aws:api.gateway":
+                assert expected_result["http.host"] == reg_span.data["http"]["host"]
+                assert expected_result["http.url"] == reg_span.data["http"]["url"]
+            case "aws:cloudwatch.events":
+                assert (
+                    expected_result["lambda.cw.events.resources"]
+                    == reg_span.data["lambda"]["cw"]["events"]["resources"]
+                )
+            case "aws:cloudwatch.logs":
+                assert (
+                    expected_result["lambda.cw.logs.group"]
+                    == reg_span.data["lambda"]["cw"]["logs"]["group"]
+                )
+            case "aws:s3":
+                assert (
+                    expected_result["lambda.s3.events"]
+                    == reg_span.data["lambda"]["s3"]["events"]
+                )
+            case "aws:sqs":
+                assert (
+                    expected_result["lambda.sqs.messages"]
+                    == reg_span.data["lambda"]["sqs"]["messages"]
+                )
 
     @pytest.mark.parametrize(
         "span_name, service_name, attributes",

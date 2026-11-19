@@ -42,34 +42,41 @@ class TestHttpxClients:
     async def get_async_response(self, path, request_method, headers) -> httpx.Response:
         """Asynchronous request function"""
         async with httpx.AsyncClient() as client:
-            if request_method == "GET":
-                response = await client.get(
-                    testenv["flask_server"] + path, headers=headers
-                )
-            elif request_method == "POST":
-                response = await client.post(
-                    testenv["flask_server"] + path, headers=headers
-                )
+            match request_method:
+                case "GET":
+                    response = await client.get(
+                        testenv["flask_server"] + path, headers=headers
+                    )
+                case "POST":
+                    response = await client.post(
+                        testenv["flask_server"] + path, headers=headers
+                    )
             return response
 
     # Synchronous request function
     def get_sync_response(self, path, request_method, headers) -> httpx.Response:
         """Synchronous request function"""
-        if request_method == "GET":
-            response = self.client.get(testenv["flask_server"] + path, headers=headers)
-        elif request_method == "POST":
-            response = self.client.post(testenv["flask_server"] + path, headers=headers)
+        match request_method:
+            case "GET":
+                response = self.client.get(
+                    testenv["flask_server"] + path, headers=headers
+                )
+            case "POST":
+                response = self.client.post(
+                    testenv["flask_server"] + path, headers=headers
+                )
         return response
 
     def execute_request(
         self, request_mode, path, request_method="GET", headers=None
     ) -> httpx.Response:
-        if request_mode == "async":
-            res = self.loop.run_until_complete(
-                self.get_async_response(path, request_method, headers)
-            )
-        elif request_mode == "sync":
-            res = self.get_sync_response(path, request_method, headers)
+        match request_mode:
+            case "async":
+                res = self.loop.run_until_complete(
+                    self.get_async_response(path, request_method, headers)
+                )
+            case "sync":
+                res = self.get_sync_response(path, request_method, headers)
         return res
 
     def test_get_request(self, request_mode) -> None:

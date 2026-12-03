@@ -1,8 +1,11 @@
 # (c) Copyright IBM Corp. 2021
 # (c) Copyright Instana Inc. 2021
 
-from instana.w3c_trace_context.tracestate import Tracestate
 import unittest
+
+import pytest
+
+from instana.w3c_trace_context.tracestate import Tracestate
 
 
 class TestTracestate(unittest.TestCase):
@@ -69,3 +72,41 @@ class TestTracestate(unittest.TestCase):
         in_span_id = "1234567890abcdef"
         expected_tracestate = []
         self.assertEqual(expected_tracestate, self.ts.update_tracestate(tracestate, in_trace_id, in_span_id))
+
+
+class TestRemoveOtThreshold:
+    @pytest.mark.parametrize(
+        "tracestate, expected",
+        [
+            ("ot=th:8", ""),
+            ("ot=th:8;rv:abcd", "ot=rv:abcd"),
+            ("ot=rv:abcd;th:8", "ot=rv:abcd"),
+            ("ot=rv:abcd;th:8;p:1", "ot=rv:abcd;p:1"),
+            ("ot=rv:abcd", "ot=rv:abcd"),
+            (
+                "in=1234;5678,ot=th:8;rv:abcd,congo=t61rcWkgMzE",
+                "in=1234;5678,ot=rv:abcd,congo=t61rcWkgMzE",
+            ),
+            (
+                "in=1234;5678,congo=t61rcWkgMzE,ot=th:8;rv:abcd,rojo=00f067aa0ba902b7",
+                "in=1234;5678,ot=rv:abcd,congo=t61rcWkgMzE,rojo=00f067aa0ba902b7",
+            ),
+            (
+                "congo=t61rcWkgMzE,ot=th:8;rv:abcd,rojo=00f067aa0ba902b7",
+                "ot=rv:abcd,congo=t61rcWkgMzE,rojo=00f067aa0ba902b7",
+            ),
+            (
+                "in=1234;5678,ot=th:8,congo=t61rcWkgMzE",
+                "in=1234;5678,congo=t61rcWkgMzE",
+            ),
+            ("in=1234;5678,congo=t61rcWkgMzE", "in=1234;5678,congo=t61rcWkgMzE"),
+            (
+                "in=1234;5678,congo=t61rcWkgMzE,ot=rv:abcd",
+                "in=1234;5678,congo=t61rcWkgMzE,ot=rv:abcd",
+            ),
+            ("foot=th:8", "foot=th:8"),
+            ("", ""),
+        ],
+    )
+    def test_remove_ot_threshold(self, tracestate: str, expected: str) -> None:
+        assert Tracestate().remove_ot_threshold(tracestate) == expected

@@ -188,6 +188,100 @@ class TestBinaryPropagator:
         carrier = self.bp.inject(ctx, carrier)
         assert not carrier
 
+    @staticmethod
+    def _suppressed_ctx(
+        trace_id: int, span_id: int, traceparent: str = None, tracestate: str = None
+    ) -> SpanContext:
+        return SpanContext(
+            span_id=span_id,
+            trace_id=trace_id,
+            is_remote=False,
+            level=0,
+            baggage={},
+            sampled=False,
+            synthetic=False,
+            traceparent=traceparent,
+            tracestate=tracestate,
+        )
+
+    def test_inject_suppressed_dict(self, trace_id: int, span_id: int) -> None:
+        carrier = self.bp.inject(self._suppressed_ctx(trace_id, span_id), {})
+
+        assert carrier == {b"x-instana-l": b"0"}
+
+    def test_inject_suppressed_list(self, trace_id: int, span_id: int) -> None:
+        carrier = self.bp.inject(self._suppressed_ctx(trace_id, span_id), [])
+
+        assert carrier == [(b"x-instana-l", b"0")]
+
+    def test_inject_suppressed_tuple(self, trace_id: int, span_id: int) -> None:
+        carrier = self.bp.inject(self._suppressed_ctx(trace_id, span_id), ())
+
+        assert carrier == ((b"x-instana-l", b"0"),)
+
+    def test_inject_suppressed_w3c_traceparent_only(
+        self, trace_id: int, span_id: int
+    ) -> None:
+        traceparent = f"00-{format_trace_id(trace_id)}-{format_span_id(span_id)}-00"
+        ctx = self._suppressed_ctx(trace_id, span_id, traceparent=traceparent)
+
+        carrier = self.bp.inject(ctx, {}, disable_w3c_trace_context=False)
+
+        assert carrier == {
+            b"traceparent": traceparent.encode("utf-8"),
+            b"x-instana-l": b"0",
+        }
+
+    def test_inject_suppressed_w3c_traceparent_and_tracestate(
+        self, trace_id: int, span_id: int
+    ) -> None:
+        traceparent = f"00-{format_trace_id(trace_id)}-{format_span_id(span_id)}-00"
+        tracestate = "congo=t61rcWkgMzE"
+        ctx = self._suppressed_ctx(
+            trace_id, span_id, traceparent=traceparent, tracestate=tracestate
+        )
+
+        carrier = self.bp.inject(ctx, [], disable_w3c_trace_context=False)
+
+        assert carrier == [
+            (b"traceparent", traceparent.encode("utf-8")),
+            (b"tracestate", tracestate.encode("utf-8")),
+            (b"x-instana-l", b"0"),
+        ]
+
+    def test_inject_level1_w3c_unchanged(
+        self, trace_id: int, span_id: int, hex_trace_id: str, hex_span_id: str
+    ) -> None:
+        ctx = SpanContext(
+            span_id=span_id,
+            trace_id=trace_id,
+            is_remote=False,
+            level=1,
+            baggage={},
+            sampled=True,
+            synthetic=False,
+            traceparent=f"00-{format_trace_id(trace_id)}-{format_span_id(span_id)}-01",
+        )
+
+        carrier = self.bp.inject(ctx, [], disable_w3c_trace_context=False)
+
+        assert carrier == [
+            (
+                b"traceparent",
+                f"00-{format_trace_id(trace_id)}-{format_span_id(span_id)}-01".encode(
+                    "utf-8"
+                ),
+            ),
+            (
+                b"tracestate",
+                f"in={hex_id(trace_id)};{hex_id(span_id)}".encode("utf-8"),
+            ),
+            (b"x-instana-t", hex_trace_id.encode("utf-8")),
+            (b"x-instana-s", hex_span_id.encode("utf-8")),
+            (b"x-instana-l", b"1"),
+            (b"server-timing", f"intid;desc={hex_id(trace_id)}".encode("utf-8")),
+        ]
+
 
 class TestBinaryPropagatorServerTimingDisabled:
     @pytest.fixture(autouse=True)

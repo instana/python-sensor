@@ -604,6 +604,28 @@ def get_disable_server_timing_from_yaml() -> bool:
     return is_truthy(global_config.get("disable-server-timing", False))
 
 
+def get_disable_w3c_sampled_flag_inheritance_from_yaml() -> bool:
+    """
+    Get tracing.global.disable-w3c-sampled-flag-inheritance from the YAML config.
+
+    The YAML file is specified by INSTANA_CONFIG_PATH.
+
+    Returns:
+        True if the incoming W3C traceparent sampled flag must be ignored, False otherwise (default)
+    """
+    config_reader = ConfigReader(os.environ.get("INSTANA_CONFIG_PATH", ""))
+
+    root_key = get_tracing_root_key(config_reader.data)
+    if not root_key:
+        return False
+
+    global_config = (config_reader.data[root_key] or {}).get("global")
+    if not isinstance(global_config, dict):
+        return False
+
+    return is_truthy(global_config.get("disable-w3c-sampled-flag-inheritance", False))
+
+
 def get_http_exit_classification_from_yaml() -> Tuple[bool, List[int]]:
     """
     Get HTTP exit 4xx classification configuration from the YAML file specified

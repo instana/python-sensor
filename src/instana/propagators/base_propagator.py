@@ -109,6 +109,31 @@ class BasePropagator(object):
             return False
 
     @staticmethod
+    def is_w3c_sampled_flag_inheritance_disabled() -> bool:
+        """
+        Check whether the incoming traceparent sampled flag is ignored.
+
+        Controlled by tracing.global.disable-w3c-sampled-flag-inheritance or
+        INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE. Evaluated on every
+        call so runtime configuration changes are honoured.
+
+        :return: True if the flag is ignored; False (flag is inherited) otherwise,
+            including when the agent is unavailable.
+        """
+        try:
+            # Imported here to avoid a circular import: instana.singletons
+            # imports the tracer, which imports the propagators.
+            from instana.singletons import get_agent
+
+            options = getattr(get_agent(), "options", None)
+            return bool(getattr(options, "disable_w3c_sampled_flag_inheritance", False))
+        except Exception:
+            logger.debug(
+                "is_w3c_sampled_flag_inheritance_disabled error:", exc_info=True
+            )
+            return False
+
+    @staticmethod
     def extract_headers_dict(carrier: CarrierT) -> Optional[Dict]:
         """
         This method converts the incoming carrier into a dict.
@@ -182,8 +207,16 @@ class BasePropagator(object):
             tp_trace_id = span_context.trace_id
         traceparent = span_context.traceparent
         tracestate = span_context.tracestate
+        parent_id = span_context.span_id
+        if span_context.suppression and traceparent:
+            # An incoming sampled=0 is propagated with its own parent-id, not a new one.
+            _, _, tp_parent_id, tp_sampled = self._tp.get_traceparent_fields(
+                traceparent
+            )
+            if tp_sampled is False:
+                parent_id = tp_parent_id
         traceparent = self._tp.update_traceparent(
-            traceparent, tp_trace_id, span_context.span_id, span_context.level
+            traceparent, tp_trace_id, parent_id, span_context.level
         )
 
         # In suppression mode do not update the tracestate and
@@ -197,6 +230,9 @@ class BasePropagator(object):
             hex_id_limited(span_context.trace_id),
             hex_id(span_context.span_id),
         )
+        if self.is_w3c_sampled_flag_inheritance_disabled():
+            # The incoming sampling decision (th) must not reach downstream tracers.
+            tracestate = self._ts.remove_ot_threshold(tracestate)
         return traceparent, tracestate
 
     def __determine_span_context(
@@ -246,6 +282,17 @@ class BasePropagator(object):
         ) = [None] * 9
 
         ctx_level = self._get_ctx_level(level)
+        if (
+            not level
+            and not disable_w3c_trace_context
+            and traceparent
+            and not self.is_w3c_sampled_flag_inheritance_disabled()
+        ):
+            # Without X-INSTANA-L the traceparent sampled flag decides.
+            # X-INSTANA-T/S do not influence the level.
+            _, _, _, sampled = self._tp.get_traceparent_fields(traceparent)
+            if sampled is False:
+                ctx_level = 0
         ctx_trace_id = trace_id if ctx_level > 0 else None
         ctx_span_id = span_id if ctx_level > 0 else None
 

@@ -51,20 +51,19 @@ class BinaryPropagator(BasePropagator):
                 traceparent, tracestate = self._get_participating_trace_context(
                     span_context
                 )
-                try:
-                    traceparent = str.encode(traceparent)  # type: ignore[arg-type]
-                    tracestate = str.encode(tracestate)  # type: ignore[arg-type]
-                except Exception:
-                    traceparent, tracestate = [None] * 2
+                traceparent = str.encode(traceparent) if traceparent else None  # type: ignore[assignment]
+                tracestate = str.encode(tracestate) if tracestate else None  # type: ignore[assignment]
 
             headers = []
-            if traceparent and tracestate:
+            if traceparent:
                 headers.append((self.HEADER_KEY_TRACEPARENT, traceparent))
+            if tracestate:
                 headers.append((self.HEADER_KEY_TRACESTATE, tracestate))
-            headers.append((self.HEADER_KEY_T, trace_id))
-            headers.append((self.HEADER_KEY_S, span_id))
+            if not span_context.suppression:
+                headers.append((self.HEADER_KEY_T, trace_id))
+                headers.append((self.HEADER_KEY_S, span_id))
             headers.append((self.HEADER_KEY_L, level))
-            if server_timing:
+            if server_timing and not span_context.suppression:
                 headers.append((self.HEADER_SERVER_TIMING, server_timing))
 
             if isinstance(carrier, dict) or hasattr(carrier, "__dict__"):

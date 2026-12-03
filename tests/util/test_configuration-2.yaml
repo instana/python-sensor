@@ -5,6 +5,8 @@ com.instana.tracing:
   global:
     # Default is always false (Server-Timing header is injected); set to true here to test disabling it
     disable-server-timing: true
+    # Default is always false (the incoming W3C sampled flag is respected); set to true here to test ignoring it
+    disable-w3c-sampled-flag-inheritance: true
   filter:
     exclude:
       - name: "Redis"

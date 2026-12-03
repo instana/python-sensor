@@ -35,12 +35,12 @@ class TextPropagator(BasePropagator):
                 else define_server_timing(span_context.trace_id).encode()
             )
 
-            headers = [
-                (self.LC_HEADER_KEY_T, trace_id),
-                (self.LC_HEADER_KEY_S, span_id),
-                (self.LC_HEADER_KEY_L, "1"),
-            ]
-            if server_timing:
+            headers = []
+            if not span_context.suppression:
+                headers.append((self.LC_HEADER_KEY_T, trace_id))
+                headers.append((self.LC_HEADER_KEY_S, span_id))
+            headers.append((self.LC_HEADER_KEY_L, str(span_context.level)))
+            if server_timing and not span_context.suppression:
                 headers.append((self.LC_HEADER_KEY_SERVER_TIMING, server_timing))
 
             if isinstance(carrier, dict) or hasattr(carrier, "__dict__"):

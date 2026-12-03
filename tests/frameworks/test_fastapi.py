@@ -855,3 +855,78 @@ class TestFastAPI:
         assert hex_id(asgi_span.p) == upstream_span_id_hex, (
             f"Expected parent_id {upstream_span_id_hex}, got {hex_id(asgi_span.p)}"
         )
+
+    def test_suppression_x_instana_l_0(self) -> None:
+        result = self.client.get("/", headers={"X-INSTANA-L": "0"})
+
+        assert result.status_code == 200
+        assert result.headers["X-INSTANA-L"] == "0"
+        assert "X-INSTANA-T" not in result.headers
+        assert "X-INSTANA-S" not in result.headers
+        assert "Server-Timing" not in result.headers
+
+        # Only the asgi span is asserted: FastAPI >= 0.115.0 emits OTel sdk spans
+        # through the global provider and their suppression is out of scope here.
+        spans = self.recorder.queued_spans()
+        assert not get_spans_by_filter(spans, lambda span: span.n == "asgi")
+
+    def test_suppression_x_instana_l_0_with_traceparent_without_tracestate(
+        self,
+    ) -> None:
+        trace_id_hex = "4bf92f3577b34da6a3ce929d0e0e4736"
+        parent_id_hex = "00f067aa0ba902b7"
+        headers = {
+            "X-INSTANA-L": "0",
+            "traceparent": f"00-{trace_id_hex}-{parent_id_hex}-00",
+        }
+
+        result = self.client.get("/", headers=headers)
+
+        assert result.status_code == 200
+        assert result.headers["X-INSTANA-L"] == "0"
+        assert "X-INSTANA-T" not in result.headers
+        assert "X-INSTANA-S" not in result.headers
+        assert "Server-Timing" not in result.headers
+        assert "tracestate" not in result.headers
+        assert result.headers["traceparent"].startswith(f"00-{trace_id_hex}-")
+        assert result.headers["traceparent"].endswith("-00")
+
+        spans = self.recorder.queued_spans()
+        assert not get_spans_by_filter(spans, lambda span: span.n == "asgi")
+
+    def test_suppression_traceparent_sampled_flag_0_without_x_instana_l(self) -> None:
+        trace_id_hex = "4bf92f3577b34da6a3ce929d0e0e4736"
+        parent_id_hex = "00f067aa0ba902b7"
+        headers = {
+            "traceparent": f"00-{trace_id_hex}-{parent_id_hex}-00",
+            "X-INSTANA-T": "1234567890abcdef",
+            "X-INSTANA-S": "fedcba0987654321",
+        }
+
+        result = self.client.get("/", headers=headers)
+
+        assert result.status_code == 200
+        assert result.headers["X-INSTANA-L"] == "0"
+        assert "X-INSTANA-T" not in result.headers
+        assert "X-INSTANA-S" not in result.headers
+        assert "Server-Timing" not in result.headers
+        assert "tracestate" not in result.headers
+        assert result.headers["traceparent"] == f"00-{trace_id_hex}-{parent_id_hex}-00"
+
+        spans = self.recorder.queued_spans()
+        assert not get_spans_by_filter(spans, lambda span: span.n == "asgi")
+
+    def test_traceparent_sampled_flag_1_without_x_instana_l(self) -> None:
+        trace_id_hex = "4bf92f3577b34da6a3ce929d0e0e4736"
+        parent_id_hex = "00f067aa0ba902b7"
+        headers = {"traceparent": f"00-{trace_id_hex}-{parent_id_hex}-01"}
+
+        result = self.client.get("/", headers=headers)
+
+        assert result.status_code == 200
+        assert result.headers["traceparent"].startswith(f"00-{trace_id_hex}-")
+        assert result.headers["traceparent"].endswith("-01")
+        assert result.headers["tracestate"].startswith("in=")
+
+        spans = self.recorder.queued_spans()
+        assert get_spans_by_filter(spans, lambda span: span.n == "asgi")

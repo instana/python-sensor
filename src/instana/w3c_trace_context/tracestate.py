@@ -1,6 +1,8 @@
 # (c) Copyright IBM Corp. 2021
 # (c) Copyright Instana Inc. 2021
 
+from typing import Optional, Union
+
 from ..log import logger
 
 
@@ -34,7 +36,12 @@ class Tracestate:
             logger.debug("extract instana ancestor error:", exc_info=True)
         return None
 
-    def update_tracestate(self, tracestate, in_trace_id, in_span_id):
+    def update_tracestate(
+        self,
+        tracestate: Optional[str],
+        in_trace_id: Union[str, int],
+        in_span_id: Union[str, int],
+    ) -> Optional[str]:
         """
         Method to update the tracestate property with the instana trace_id and span_id
 
@@ -89,3 +96,55 @@ class Tracestate:
             )
 
         return tracestate
+
+    @staticmethod
+    def remove_ot_threshold(tracestate: str) -> str:
+        """
+        Remove the OpenTelemetry sampling threshold (th) from the ot list member.
+
+        Other sub-keys (e.g. rv) and all other list members are left untouched.
+        Per W3C Trace Context §3.5, the modified ot entry is moved right after in=.
+        The ot list member is dropped if it has no sub-keys left.
+
+        :param tracestate: tracestate header
+        :return: tracestate without the th sub-key of the ot list member
+        """
+        if not tracestate or "ot=" not in tracestate:
+            return tracestate
+
+        try:
+            members = [m.strip() for m in tracestate.split(",") if m.strip()]
+            in_member = None
+            ot_member = None
+            th_found = False
+            other_members = []
+
+            for member in members:
+                if member.startswith("in="):
+                    in_member = member
+                elif member.startswith("ot="):
+                    raw_subkeys = [sk for sk in member[len("ot=") :].split(";") if sk]
+                    sub_keys = [sk for sk in raw_subkeys if not sk.startswith("th:")]
+                    if len(sub_keys) != len(raw_subkeys):
+                        th_found = True
+                    if sub_keys:
+                        ot_member = f"ot={';'.join(sub_keys)}"
+                else:
+                    other_members.append(member)
+
+            if not th_found:
+                return tracestate
+
+            result = []
+            if in_member:
+                result.append(in_member)
+            if ot_member:
+                result.append(ot_member)
+            result.extend(other_members)
+            return ",".join(result)
+        except Exception:
+            logger.debug(
+                f"tracestate remove_ot_threshold error: {tracestate}:",
+                exc_info=True,
+            )
+            return tracestate

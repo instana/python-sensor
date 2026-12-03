@@ -11,6 +11,7 @@ from instana.options import BaseOptions
 from instana.util.config import (
     get_disable_server_timing_from_yaml,
     get_disable_trace_configurations_from_yaml,
+    get_disable_w3c_sampled_flag_inheritance_from_yaml,
     get_http_exit_classification_from_yaml,
     parse_filter_rules_yaml,
 )
@@ -284,3 +285,26 @@ class TestConfigReader:
             assert BaseOptions().disable_server_timing is False
         finally:
             os.environ.pop("INSTANA_TRACING_DISABLE_SERVER_TIMING")
+
+    def test_disable_w3c_sampled_flag_inheritance_yaml(self) -> None:
+        """disable-w3c-sampled-flag-inheritance is read from test_configuration-1.yaml (tracing root key)."""
+        os.environ["INSTANA_CONFIG_PATH"] = "tests/util/test_configuration-1.yaml"
+        assert get_disable_w3c_sampled_flag_inheritance_from_yaml() is True
+        assert BaseOptions().disable_w3c_sampled_flag_inheritance is True
+
+    def test_disable_w3c_sampled_flag_inheritance_yaml_legacy(self) -> None:
+        """disable-w3c-sampled-flag-inheritance is read from test_configuration-2.yaml (com.instana.tracing root key)."""
+        os.environ["INSTANA_CONFIG_PATH"] = "tests/util/test_configuration-2.yaml"
+        assert get_disable_w3c_sampled_flag_inheritance_from_yaml() is True
+        assert BaseOptions().disable_w3c_sampled_flag_inheritance is True
+
+    def test_disable_w3c_sampled_flag_inheritance_env_var_takes_precedence(
+        self,
+    ) -> None:
+        """Env var overrides YAML disable-w3c-sampled-flag-inheritance."""
+        os.environ["INSTANA_CONFIG_PATH"] = "tests/util/test_configuration-1.yaml"
+        os.environ["INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE"] = "false"
+        try:
+            assert BaseOptions().disable_w3c_sampled_flag_inheritance is False
+        finally:
+            os.environ.pop("INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE")

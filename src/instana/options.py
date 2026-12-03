@@ -26,6 +26,7 @@ from instana.util.config import (
     get_disable_trace_configurations_from_env,
     get_disable_trace_configurations_from_local,
     get_disable_trace_configurations_from_yaml,
+    get_disable_w3c_sampled_flag_inheritance_from_yaml,
     get_http_exit_classification_from_yaml,
     get_stack_trace_config_from_yaml,
     is_truthy,
@@ -67,6 +68,10 @@ class BaseOptions(object):
 
         # Disable injection of the Server-Timing response header (tracing.global.disable-server-timing)
         self.disable_server_timing = False
+
+        # Ignore the sampled flag of the incoming W3C traceparent header
+        # (tracing.global.disable-w3c-sampled-flag-inheritance)
+        self.disable_w3c_sampled_flag_inheritance = False
 
         # Technology-specific stack trace overrides
         # Format: {"kafka": {"level": "all", "length": 25}, "redis": {"level": "error", "length": 20}}
@@ -133,6 +138,7 @@ class BaseOptions(object):
         self.set_disable_trace_configurations()
         self.set_stack_trace_configurations()
         self.set_disable_server_timing_configuration()
+        self.set_disable_w3c_sampled_flag_inheritance_configuration()
         self.set_span_filter_configurations()
 
     def set_http_exit_classification_configurations(self) -> None:
@@ -319,6 +325,37 @@ class BaseOptions(object):
         elif "INSTANA_CONFIG_PATH" in os.environ:
             self.disable_server_timing = get_disable_server_timing_from_yaml()
 
+    @staticmethod
+    def _has_env_disable_w3c_sampled_flag_inheritance() -> bool:
+        """
+        Check whether the sampled flag inheritance env var is set.
+
+        An empty INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE is treated as
+        unset, so it does not take precedence over the YAML file or agent config.
+
+        :return: True if the env var is set to a non-empty value.
+        """
+        return bool(
+            os.environ.get("INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE")
+        )
+
+    def set_disable_w3c_sampled_flag_inheritance_configuration(self) -> None:
+        """
+        Set disable-w3c-sampled-flag-inheritance from the environment or YAML.
+
+        Precedence: INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE >
+        INSTANA_CONFIG_PATH > agent config > default (False).
+        The agent config is handled in StandardOptions.set_tracing().
+        """
+        if self._has_env_disable_w3c_sampled_flag_inheritance():
+            self.disable_w3c_sampled_flag_inheritance = is_truthy(
+                os.environ["INSTANA_TRACING_DISABLE_W3C_SAMPLED_FLAG_INHERITANCE"]
+            )
+        elif "INSTANA_CONFIG_PATH" in os.environ:
+            self.disable_w3c_sampled_flag_inheritance = (
+                get_disable_w3c_sampled_flag_inheritance_from_yaml()
+            )
+
     def set_disable_trace_configurations(self) -> None:
         disabled_spans = []
         enabled_spans = []
@@ -489,6 +526,7 @@ class StandardOptions(BaseOptions):
         self.set_stack_trace_from_agent(tracing)
 
         self._apply_agent_disable_server_timing(tracing)
+        self._apply_agent_disable_w3c_sampled_flag_inheritance(tracing)
 
         # HTTP exit 4xx classification — only apply if env var didn't already set it
         if "http" in tracing and not self._has_env_http_exit_classification():
@@ -508,6 +546,28 @@ class StandardOptions(BaseOptions):
         ):
             self.disable_server_timing = is_truthy(
                 global_config["disable-server-timing"]
+            )
+
+    def _apply_agent_disable_w3c_sampled_flag_inheritance(
+        self, tracing: dict[str, Any]
+    ) -> None:
+        """
+        Apply disable-w3c-sampled-flag-inheritance from the agent config.
+
+        This has the lowest priority: the environment variable and the YAML file
+        take precedence.
+
+        :param tracing: tracing configuration dictionary from the agent.
+        """
+        global_config = tracing.get("global")
+        if (
+            not self._has_env_disable_w3c_sampled_flag_inheritance()
+            and "INSTANA_CONFIG_PATH" not in os.environ
+            and isinstance(global_config, dict)
+            and "disable-w3c-sampled-flag-inheritance" in global_config
+        ):
+            self.disable_w3c_sampled_flag_inheritance = is_truthy(
+                global_config["disable-w3c-sampled-flag-inheritance"]
             )
 
     def _apply_agent_filter_config(self, filter_config: dict[str, Any]) -> None:

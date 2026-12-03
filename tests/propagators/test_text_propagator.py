@@ -18,12 +18,12 @@ class TestTextPropagator:
         yield
 
     @staticmethod
-    def _ctx(trace_id: int, span_id: int) -> SpanContext:
+    def _ctx(trace_id: int, span_id: int, level: int = 1) -> SpanContext:
         return SpanContext(
             span_id=span_id,
             trace_id=trace_id,
             is_remote=False,
-            level=1,
+            level=level,
             baggage={},
             sampled=True,
             synthetic=False,
@@ -75,6 +75,18 @@ class TestTextPropagator:
         self.tp.inject(self._ctx(trace_id, span_id), carrier)
         assert "x-instana-t" in carrier.items
         assert "server-timing" in carrier.items
+
+    def test_inject_suppressed_dict(self, trace_id: int, span_id: int) -> None:
+        carrier = self.tp.inject(self._ctx(trace_id, span_id, level=0), {})
+        assert carrier == {"x-instana-l": "0"}
+
+    def test_inject_suppressed_list(self, trace_id: int, span_id: int) -> None:
+        carrier = self.tp.inject(self._ctx(trace_id, span_id, level=0), [])
+        assert carrier == [("x-instana-l", "0")]
+
+    def test_inject_suppressed_tuple(self, trace_id: int, span_id: int) -> None:
+        carrier = self.tp.inject(self._ctx(trace_id, span_id, level=0), ())
+        assert carrier == (("x-instana-l", "0"),)
 
     def test_inject_unsupported_carrier(self, trace_id: int, span_id: int) -> None:
         assert not self.tp.inject(self._ctx(trace_id, span_id), set())

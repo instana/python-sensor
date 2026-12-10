@@ -170,28 +170,28 @@ commands:
       - run:
           name: Run SonarQube to report the coverage
           command: |
+            export JAVA_TOOL_OPTIONS="-Xmx2g"
             python -m venv venv
             . venv/bin/activate
             
-            pip install --upgrade pip coverage
+            pip install --upgrade pip coverage pysonar
+
             coverage combine ./coverage_results
             coverage xml -i
 
             PR_NUMBER=$(echo ${CIRCLE_PULL_REQUEST} | sed 's/.*\///')
             SONAR_TOKEN=${SONAR_TOKEN}
-
-            pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ pysonar-scanner
-            export SONAR_SCANNER_OPTS="-server"
+            export SONAR_SCANNER_JAVA_OPTS="-server ${JAVA_TOOL_OPTIONS}"
             
             if [[ -n "${PR_NUMBER}" ]]; then
-              pysonar-scanner \
+              pysonar \
                 -Dsonar.organization=instana \
                 -Dsonar.projectKey=instana_python-sensor \
                 -Dsonar.host.url="${SONARQUBE_URL}" \
                 -Dsonar.pullrequest.key="${PR_NUMBER}" \
                 -Dsonar.pullrequest.branch="${CIRCLE_BRANCH}"
             else
-              pysonar-scanner \
+              pysonar \
                 -Dsonar.organization=instana \
                 -Dsonar.projectKey=instana_python-sensor \
                 -Dsonar.host.url="${SONARQUBE_URL}" \

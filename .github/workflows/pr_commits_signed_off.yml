@@ -1,6 +1,6 @@
 name: Find signed commits
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - main # or the name of your main branch
 jobs:

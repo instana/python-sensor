@@ -421,7 +421,10 @@ jobs:
       - image: public.ecr.aws/docker/library/python:latest
     working_directory: ~/repo
     steps:
-      - checkout
+      # SonarScanner blame needs historical blobs; the default blobless
+      # checkout omits them ("MissingObjectException: Missing blob").
+      - checkout:
+          method: full
       - check-if-tests-needed
       - run_sonarqube
 
